@@ -22,7 +22,7 @@ body {
   /* Opaque base under every floating text panel (movies#28). --mv-bg is the shell's canvas, transparent when
      hosted, and --mv-surface is a near-transparent ink there, so a panel painted over them shows the list
      through. --wz-base is the skin's opaque base; outside Wizard it is the old page colour. */
-  --mv-solid:       var(--wz-base, #0b0b10);
+  --mv-solid:       var(--wz-base, var(--mv-bg));
 
   /* Surface hierarchy: page < card < hover < raised (menus, sheet, snackbar) */
   --mv-raised:  color-mix(in srgb, var(--mv-text) 4%, var(--mv-surface));
