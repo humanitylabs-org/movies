@@ -10,8 +10,8 @@
   "categories": [
     "media"
   ],
-  "tipi_version": 9,
-  "version": "0.3.7",
+  "tipi_version": 24,
+  "version": "0.3.8",
   "source": "https://github.com/humanitylabs-org/movies",
   "exposable": false,
   "supported_architectures": [
