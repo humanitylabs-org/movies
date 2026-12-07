@@ -19,6 +19,10 @@ body {
   --mv-accent:      var(--wz-accent, #e2b13c);
   --mv-accent-text: var(--wz-on-accent, #1a1405);
   --mv-danger:      var(--wz-danger, #f87171);
+  /* Opaque base under every floating text panel (movies#28). --mv-bg is the shell's canvas, transparent when
+     hosted, and --mv-surface is a near-transparent ink there, so a panel painted over them shows the list
+     through. --wz-base is the skin's opaque base; outside Wizard it is the old page colour. */
+  --mv-solid:       var(--wz-base, var(--mv-bg));
 
   /* Surface hierarchy: page < card < hover < raised (menus, sheet, snackbar) */
   --mv-raised:  color-mix(in srgb, var(--mv-text) 4%, var(--mv-surface));
@@ -79,7 +83,9 @@ body {
 
 /* ── Header: Wizard owns the brand, Add stays ── */
 .topbar {
-  background: color-mix(in srgb, var(--mv-bg) 84%, transparent);
+  background: var(--mv-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border-bottom: 1px solid var(--mv-border);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--mv-accent) 12%, transparent);
 }
@@ -241,7 +247,7 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mv-t
 }
 .row-menu-pop {
   border-color: var(--mv-edge);
-  background: linear-gradient(var(--mv-raised), var(--mv-raised)), var(--mv-bg);
+  background: linear-gradient(var(--mv-raised), var(--mv-raised)), var(--mv-solid);
   box-shadow: 0 12px 30px var(--mv-shade-strong);
 }
 .row-menu-pop button { color: var(--mv-text-2); }
@@ -254,7 +260,7 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mv-t
 /* ── Undo snackbar ──────────────────────── */
 .undo-bar {
   border-color: var(--mv-edge);
-  background: linear-gradient(var(--mv-raised), var(--mv-raised)), var(--mv-bg);
+  background: linear-gradient(var(--mv-raised), var(--mv-raised)), var(--mv-solid);
   color: var(--mv-text-2);
   box-shadow: 0 12px 30px var(--mv-shade-strong);
 }
@@ -404,7 +410,7 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mv-t
 .add-request-backdrop { background: rgb(0 0 0 / .55); }
 .add-request-panel {
   border-color: var(--mv-edge);
-  background: linear-gradient(var(--mv-surface), var(--mv-surface)), var(--mv-bg);
+  background: linear-gradient(var(--mv-surface), var(--mv-surface)), var(--mv-solid);
   box-shadow: 0 -18px 60px var(--mv-shade-strong);
 }
 .add-request-head,
@@ -422,7 +428,7 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mv-t
 
 /* ── Back hint ──────────────────────────── */
 .back-hint {
-  background: color-mix(in srgb, var(--mv-raised) 94%, transparent);
+  background: linear-gradient(var(--mv-raised), var(--mv-raised)), var(--mv-solid);
   border-color: var(--mv-edge);
   color: var(--mv-text);
   box-shadow: 0 10px 24px var(--mv-shade);
