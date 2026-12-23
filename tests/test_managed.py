@@ -102,6 +102,55 @@ def test_mcp_lists_tools_and_drives_the_full_queue_lifecycle(app):
     assert request["sent"] is False and request["saved"] is True
 
 
+def tool_error(base, name, **args):
+    result = mcp(base, "tools/call", {"name": name, "arguments": args})["result"]
+    assert result["isError"] is True, result
+    return result["content"][0]["text"]
+
+
+def test_mcp_edits_and_deletes_a_watch_date(app):
+    """movies#31: an agent fixes a watch logged on the wrong day, or removes it."""
+    base, _ = app
+    names = {t["name"] for t in mcp(base, "tools/list")["result"]["tools"]}
+    assert {"cinequeue_edit_watch_date", "cinequeue_delete_watch"} <= names
+    movie_id = tool(base, "cinequeue_add", title="Project Hail Mary", year=2026)["added"][0]["id"]
+    tool(base, "cinequeue_mark_watched", id=movie_id, watched_on="2026-12-22")
+    got = tool(base, "cinequeue_get", id=movie_id)["movie"]
+    event_id = got["watch_history"][0]["id"]
+    assert event_id and got["queued"] is False
+
+    edited = tool(base, "cinequeue_edit_watch_date", id=movie_id, event_id=event_id, watched_on="2026-12-20")["movie"]
+    assert edited["latest_watched_on"] == "2026-12-20"
+    got = tool(base, "cinequeue_get", id=movie_id)["movie"]
+    assert got["watch_history"][0]["watched_on"] == "2026-12-20" and got["latest_watched_on"] == "2026-12-20"
+    assert got["watch_history"][0]["id"] == event_id and got["queued"] is False
+
+    assert tool_error(base, "cinequeue_edit_watch_date", id=movie_id, event_id=event_id, watched_on="20 Dec") == "watched_on must be YYYY-MM-DD"
+    assert tool_error(base, "cinequeue_edit_watch_date", id=movie_id, event_id=event_id, watched_on="") == "watched_on is required"
+    assert tool_error(base, "cinequeue_edit_watch_date", id=movie_id, event_id="nope", watched_on="2026-12-20") == "watch event not found"
+    assert tool_error(base, "cinequeue_edit_watch_date", id="nope", event_id=event_id, watched_on="2026-12-20") == "watch event not found"
+    assert tool_error(base, "cinequeue_delete_watch", id=movie_id, event_id="nope") == "watch event not found"
+    assert tool_error(base, "cinequeue_delete_watch", id="nope", event_id=event_id) == "watch event not found"
+    assert tool(base, "cinequeue_get", id=movie_id)["movie"]["latest_watched_on"] == "2026-12-20"
+
+    deleted = tool(base, "cinequeue_delete_watch", id=movie_id, event_id=event_id)["movie"]
+    assert deleted["watch_history"] == [] and deleted["queued"] is True and deleted["queue_position"] == 1
+    got = tool(base, "cinequeue_get", id=movie_id)["movie"]
+    assert got["watch_count"] == 0 and got["latest_watched_on"] == "" and got["queued"] is True
+
+    # Deleting one of two watches keeps the title off the queue unless requeue is asked for.
+    tool(base, "cinequeue_mark_watched", id=movie_id, watched_on="2026-11-01")
+    tool(base, "cinequeue_watch_again", id=movie_id)
+    tool(base, "cinequeue_mark_watched", id=movie_id, watched_on="2026-12-01")
+    history = tool(base, "cinequeue_get", id=movie_id)["movie"]["watch_history"]
+    first = next(e["id"] for e in history if e["watched_on"] == "2026-11-01")
+    last = next(e["id"] for e in history if e["watched_on"] == "2026-12-01")
+    kept = tool(base, "cinequeue_delete_watch", id=movie_id, event_id=last)["movie"]
+    assert kept["queued"] is False and kept["latest_watched_on"] == "2026-11-01"
+    requeued = tool(base, "cinequeue_delete_watch", id=movie_id, event_id=first, requeue=True)["movie"]
+    assert requeued["queued"] is True and requeued["watch_history"] == []
+
+
 def test_mcp_rejects_bad_tools_arguments_and_fields(app):
     base, _ = app
     assert mcp(base, "tools/call", {"name": "nope", "arguments": {}})["result"]["isError"] is True

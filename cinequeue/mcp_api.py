@@ -25,6 +25,10 @@ TOOLS = [
     {"name": "cinequeue_bump", "description": "Move a title to the top of the queue.", "inputSchema": schema({"id": S}, ("id",))},
     {"name": "cinequeue_mark_watched", "description": "Record a watch (optional watched_on YYYY-MM-DD, default today) and take it off the queue; history is kept.",
      "inputSchema": schema({"id": S, "watched_on": S}, ("id",))},
+    {"name": "cinequeue_edit_watch_date", "description": "Change the date of one recorded watch. event_id is the `id` of an entry in the card's `watch_history` (read it with cinequeue_get). watched_on is YYYY-MM-DD.",
+     "inputSchema": schema({"id": S, "event_id": S, "watched_on": S}, ("id", "event_id", "watched_on"))},
+    {"name": "cinequeue_delete_watch", "description": "Delete one recorded watch (event_id from the card's `watch_history`, see cinequeue_get). requeue=true also puts the title back in the queue; deleting its only watch always does.",
+     "inputSchema": schema({"id": S, "event_id": S, "requeue": {"type": "boolean"}}, ("id", "event_id"))},
     {"name": "cinequeue_watch_again", "description": "Put a watched title back at the top of the queue, keeping its watch history.", "inputSchema": schema({"id": S}, ("id",))},
     {"name": "cinequeue_history", "description": "Watch history across all titles, newest first.", "inputSchema": schema({"limit": I})},
     {"name": "cinequeue_archive", "description": "Archive (hide) or restore a title. Nothing is deleted.", "inputSchema": schema({"id": S, "archived": {"type": "boolean"}}, ("id", "archived"))},
@@ -110,6 +114,16 @@ def call(name: str, a: dict) -> dict:
         return {"movie": store.move_to_top(a["id"])}
     if name == "cinequeue_mark_watched":
         return {"movie": store.mark_watched(a["id"], a.get("watched_on") or None)}
+    if name in ("cinequeue_edit_watch_date", "cinequeue_delete_watch"):
+        # movies#31: the same store operations as POST /api/watch-date and /api/watch-delete.
+        try:
+            if name == "cinequeue_edit_watch_date":
+                movie = store.edit_watch_date(str(a["id"]), str(a["event_id"]), str(a.get("watched_on") or ""))
+            else:
+                movie = store.delete_watch_event(str(a["id"]), str(a["event_id"]), requeue=a.get("requeue") is True)
+        except KeyError:
+            raise ValueError("watch event not found") from None
+        return {"movie": _with_position(movie, store.all_projected())}
     if name == "cinequeue_watch_again":
         return {"movie": store.queue_again(a["id"])}
     if name == "cinequeue_history":

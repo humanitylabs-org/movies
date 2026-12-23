@@ -9,7 +9,8 @@ For exact-title/year resolution, enrichment, request lifecycle and safe maintena
 [`references/card-workflow.md`](references/card-workflow.md). The app id is `movies`;
 `cinequeue_*` method names remain compatibility contracts, not app IDs.
 - `cinequeue_list`: queue in order (`view` queue|watched|archived|all, optional `search`, `limit`).
-- `cinequeue_get`: one card with queue position and watch history.
+- `cinequeue_get`: one card with queue position and watch history; each `watch_history` entry has an
+  `id` (the event id), `watched_on` and the card's `latest_watched_on` is the newest one.
 - `cinequeue_add`: `text` ("Stalker 1979, Heat") or `title`+`year`; new titles go to the top.
   Already in the list? Never duplicate it or leave it in place: queued → `cinequeue_bump`; watched → `cinequeue_watch_again` (history kept);
   archived → `cinequeue_archive` (archived false) then `cinequeue_bump`. Fill missing card fields and tell the
@@ -20,6 +21,9 @@ For exact-title/year resolution, enrichment, request lifecycle and safe maintena
 - `cinequeue_bump`: move to the top. `cinequeue_mark_watched` (`watched_on` YYYY-MM-DD optional).
 - `cinequeue_watch_again`: requeue a watched title, keeping history. `cinequeue_history`: newest first.
 - `cinequeue_archive`: hide/restore; nothing is deleted.
+- Wrong watch date? `cinequeue_get` for the event `id`, then `cinequeue_edit_watch_date` (`id`, `event_id`,
+  `watched_on` YYYY-MM-DD) or `cinequeue_delete_watch` (`id`, `event_id`, optional `requeue`; deleting the only
+  watch puts the title back in the queue). Errors: "watched_on must be YYYY-MM-DD", "watch event not found".
 - `cinequeue_request` / `cinequeue_requests` / `cinequeue_request_update`: the "find and add"
   request log. When you are handed a request, mark it `processing`, resolve the exact title (when
   ambiguous, mark `blocked` with `detail` = one short question, no URLs, and `choices` = 2-6 short
