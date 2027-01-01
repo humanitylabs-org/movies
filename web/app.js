@@ -438,6 +438,7 @@ function startUndoTimer() {
 function showUndoBar() {
   undoBar.classList.remove('error');
   undoButton.textContent = 'Undo';
+  undoButton.hidden = false;
   renderUndoText();
   undoBar.hidden = false;
   requestAnimationFrame(() => undoBar.classList.add('visible'));
@@ -1394,6 +1395,26 @@ function openMovie(movieId, push = true, { preserveScroll = false, focusEventId 
   }
 }
 
+// A link to one title (wizard-os#2017): #movie=<id>, from the agent's tools. Dropped once read, so a reload never
+// opens it again; Back goes to the list.
+function openLinked() {
+  const match = /^#movie=([^&]{1,300})$/.exec(location.hash);
+  if (!match) return;
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* keep the hash */ }
+  let id; try { id = decodeURIComponent(match[1]); } catch { return; }
+  if (!movies.some(m => m.id === id)) {
+    showList();
+    dismissUndo();
+    undoText.textContent = 'That title is archived or not in Movies any more.';
+    undoButton.hidden = true;
+    undoBar.classList.add('error', 'visible');
+    undoBar.hidden = false;
+    undoTimer = setTimeout(dismissUndo, 8000);
+    return;
+  }
+  if (!addRequestPanel.hidden) hideAddRequestPanel();
+  openMovie(id);
+}
 function route() {
   const path = window.location.pathname;
   const clean = BASE_PATH && path.startsWith(BASE_PATH) ? path.slice(BASE_PATH.length) : path;
@@ -1490,7 +1511,7 @@ window.WizardApp?.back.register({
   canGoBack: () => Boolean(openMenu) || (!detail.classList.contains('hidden') && history.state?.cq !== 'movie'),
   back: () => { if (openMenu) closeMenu(); else returnToList(); return true; }
 });
-window.WizardApp?.ready({ name:'Movies', version:'0.3.10' }).then(syncDraftHold);
+window.WizardApp?.ready({ name:'Movies', version:'0.3.11' }).then(syncDraftHold);
 const brandLink = document.querySelector('.brand');
 if (brandLink) brandLink.addEventListener('click', (event) => {
   event.preventDefault();
@@ -1571,7 +1592,7 @@ async function loadConfig() {
   }
   syncAddMode();
 }
-Promise.all([loadConfig(), loadSwitches()]).then(async () => { await loadMovies(); await refreshRequests(); }).catch(error => {
+Promise.all([loadConfig(), loadSwitches()]).then(async () => { await loadMovies(); openLinked(); window.addEventListener('hashchange', openLinked); await refreshRequests(); }).catch(error => {
   list.innerHTML = '<div class="empty">Could not load movies.</div>';
   console.error(error);
 });

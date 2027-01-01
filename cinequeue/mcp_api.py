@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import quote
 
 from cinequeue import server
 from cinequeue.core import MovieStore, WatchStateConflict, parse_movie_requests
@@ -15,10 +16,10 @@ def schema(props: dict, required: tuple = ()) -> dict:
 
 
 TOOLS = [
-    {"name": "cinequeue_list", "description": "List the queue in order (default), watched history order, archived or all titles. Optional case-insensitive search on title/director/genre.",
+    {"name": "cinequeue_list", "description": "List the queue in order (default), watched history order, archived or all titles. Optional case-insensitive search on title/director/genre. Each title has a `link` that opens it in Movies. When you mention one to the owner, give its `link` as a Markdown link, copied exactly.",
      "inputSchema": schema({"view": {"type": "string", "enum": ["queue", "watched", "archived", "all"]}, "search": S, "limit": I})},
-    {"name": "cinequeue_get", "description": "Read one title card with its queue position and watch history.", "inputSchema": schema({"id": S}, ("id",))},
-    {"name": "cinequeue_add", "description": "Add titles directly to the top of the queue. Either text ('Stalker 1979, Heat') or one title with optional year. Duplicates are not re-added; a title already in the list moves to the top instead (watched ones are queued again, archived ones restored) and is returned in `bumped`.",
+    {"name": "cinequeue_get", "description": "Read one title card with its queue position and watch history; `link` opens it in Movies.", "inputSchema": schema({"id": S}, ("id",))},
+    {"name": "cinequeue_add", "description": "Add titles directly to the top of the queue. Either text ('Stalker 1979, Heat') or one title with optional year. Duplicates are not re-added; a title already in the list moves to the top instead (watched ones are queued again, archived ones restored) and is returned in `bumped`. Each comes with a `link` that opens it in Movies.",
      "inputSchema": schema({"text": S, "title": S, "year": I})},
     {"name": "cinequeue_update", "description": "Enrich a card's metadata (poster, description, genres, directors, cast, trailer_url, imdb_id, imdb_url, rating/rating_count/rating_source=imdb, runtime_minutes, notes, featured_episodes, letterboxd_url/slug, media_type, title, year, source). Queue order and watch history are unchanged.",
      "inputSchema": schema({"id": S, "fields": {"type": "object"}}, ("id", "fields"))},
@@ -38,6 +39,24 @@ TOOLS = [
     {"name": "cinequeue_request_update", "description": "Record an add request's lifecycle: processing, completed (only after verification), blocked or failed. For blocked, detail is one short question (no URLs) and choices lists 2-6 short answers the owner can tap; their pick is sent back to you automatically.",
      "inputSchema": schema({"id": S, "status": {"type": "string", "enum": ["processing", "completed", "blocked", "failed"]}, "detail": S, "choices": {"type": "array", "items": S}}, ("id", "status"))},
 ]
+
+
+def _links(value):
+    """An answer with a `link` on every title in it: it opens that title in Movies inside Wizard
+    (wizard-os#2017, wizard-os spec/ITEM_LINKS.md). Page side: web/app.js openLinked()."""
+    def one(movie):
+        if movie.get("archived"):  # hidden in the app, so there is nothing to open
+            return movie
+        # A cinequeue_history row names its title as movie_id.
+        place = "#movie=" + quote(str(movie.get("movie_id") or movie["id"]), safe="")
+        return {**movie, "link": "/wizard-os-home/?open=movies&page=" + quote(place, safe="")}
+    out = dict(value)
+    if out.get("movie"):
+        out["movie"] = one(out["movie"])
+    for key in ("movies", "added", "bumped", "history"):
+        if key in out:
+            out[key] = [one(movie) for movie in out[key]]
+    return out
 
 
 def _store() -> MovieStore:
@@ -169,7 +188,7 @@ def dispatch(d: dict) -> tuple[int, dict]:
             if (not tool or not isinstance(args, dict) or set(args) - set(tool["inputSchema"]["properties"])
                     or set(tool["inputSchema"]["required"]) - set(args)):
                 raise ValueError("Unknown tool or invalid arguments")
-            result = call(name, args)
+            result = _links(call(name, args))
             out["result"] = {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}], "isError": False}
         except KeyError as exc:
             out["result"] = {"content": [{"type": "text", "text": f"not found: {exc.args[0] if exc.args else ''}"}], "isError": True}
