@@ -36,6 +36,9 @@ WATCH_PROVIDERS = WatchProviderService()
 #   stub / fail: QA-only fakes; never contact an agent.
 ADMIT = os.environ.get("CINEQUEUE_ADMIT", "disabled").strip().lower()
 WIZARD_ORIGIN = os.environ.get("CINEQUEUE_WIZARD_ORIGIN", "").strip().rstrip("/")
+# Movies' own app token (the App Manager fills it in). With it the Agent Service lets Movies start a chat and follow
+# that chat, nothing else; without one it answers 401 (wizard-agent-service#1083, docs/app-threads.md).
+AGENT_TOKEN = os.environ.get("MOVIES_AGENT_INBOX_TOKEN", "").strip()
 AGENT_NAME = os.environ.get("CINEQUEUE_AGENT_NAME", "").strip()[:40] or "your Wizard"
 
 
@@ -292,7 +295,11 @@ def _wizard(method: str, path: str, body: dict, headers: dict | None = None, tim
         WIZARD_ORIGIN + path,
         method=method,
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json", **(headers or {})},
+        headers={
+            "Content-Type": "application/json",
+            **({"Authorization": f"Bearer {AGENT_TOKEN}"} if AGENT_TOKEN else {}),
+            **(headers or {}),
+        },
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:

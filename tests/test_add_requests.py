@@ -147,7 +147,7 @@ def test_live_admission_uses_wizard_session_then_run(monkeypatch):
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            calls.append((self.path, body, self.headers.get("Idempotency-Key")))
+            calls.append((self.path, body, self.headers.get("Idempotency-Key"), self.headers.get("Authorization")))
             raw = json.dumps({"run_id": "run_123"} if self.path.endswith("/runs") else {"ok": True}).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(raw)))
@@ -158,10 +158,12 @@ def test_live_admission_uses_wizard_session_then_run(monkeypatch):
     threading.Thread(target=fake.serve_forever, daemon=True).start()
     try:
         monkeypatch.setattr(server, "WIZARD_ORIGIN", f"http://127.0.0.1:{fake.server_port}")
+        monkeypatch.setattr(server, "AGENT_TOKEN", "movies-token")
         response = dispatch_add_request({"id": "cinequeue-add-1", "text": "Heat", "prompt": build_cinequeue_add_prompt("Heat")}, mode="live")
     finally:
         fake.shutdown()
     assert [c[0] for c in calls] == ["/wizard/hermes/api/sessions", "/wizard/hermes/v1/runs"]
+    assert [c[3] for c in calls] == ["Bearer movies-token"] * 2
     assert calls[0][1]["source"] == "wizard-mobile"
     assert calls[1][1]["session_id"] == calls[0][1]["id"]
     assert "Movies request ID: cinequeue-add-1" in calls[1][1]["input"]
