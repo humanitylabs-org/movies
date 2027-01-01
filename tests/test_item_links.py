@@ -25,4 +25,5 @@ def test_every_title_an_agent_gets_links_to_it(app):  # noqa: F811
     assert tool(base, "cinequeue_mark_watched", id=one)["movie"]["link"] == links[one]
     assert [h["link"] for h in tool(base, "cinequeue_history")["history"]] == [links[one]]
     assert "link" not in tool(base, "cinequeue_archive", id=one, archived=True)["movie"], "an archived title has no page"
+    assert all("link" not in h for h in tool(base, "cinequeue_history")["history"]), "nor has its history row"
     assert all("link" not in m for m in get(f"{base}/api/movies")[1]["movies"]), "the app's own API is unchanged"

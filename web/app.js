@@ -1396,24 +1396,32 @@ function openMovie(movieId, push = true, { preserveScroll = false, focusEventId 
 }
 
 // A link to one title (wizard-os#2017): #movie=<id>, from the agent's tools. Dropped once read, so a reload never
-// opens it again; Back goes to the list.
-function openLinked() {
+// opens it again; Back goes to the list, also when another title was open.
+let linkSeq = 0;
+async function openLinked() {
   const match = /^#movie=([^&]{1,300})$/.exec(location.hash);
   if (!match) return;
-  try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* keep the hash */ }
+  const seq = ++linkSeq;
+  const inTitle = !detail.classList.contains('hidden');
+  try { history.replaceState(inTitle ? { cq: 'root' } : history.state, '', inTitle ? base('/') : location.pathname + location.search); } catch { /* keep the hash */ }
   let id; try { id = decodeURIComponent(match[1]); } catch { return; }
-  if (!movies.some(m => m.id === id)) {
-    showList();
-    dismissUndo();
-    undoText.textContent = 'That title is archived or not in Movies any more.';
-    undoButton.hidden = true;
-    undoBar.classList.add('error', 'visible');
-    undoBar.hidden = false;
-    undoTimer = setTimeout(dismissUndo, 8000);
-    return;
+  const here = () => movies.some(m => m.id === id);
+  let gone = 'That title is archived or not in Movies any more.';
+  if (!here()) { // added a moment ago: not in the list this page read last
+    try { await loadMovies(); } catch { gone = 'Movies could not look that title up right now. Tap the link again in a moment.'; }
+    if (seq !== linkSeq) return; // a newer link was tapped meanwhile
   }
+  if (!here()) { showList(); showNote(gone); return; }
   if (!addRequestPanel.hidden) hideAddRequestPanel();
   openMovie(id);
+}
+function showNote(text) {
+  dismissUndo();
+  undoText.textContent = text;
+  undoButton.hidden = true;
+  undoBar.classList.add('error', 'visible');
+  undoBar.hidden = false;
+  undoTimer = setTimeout(dismissUndo, 8000);
 }
 function route() {
   const path = window.location.pathname;

@@ -41,14 +41,14 @@ TOOLS = [
 ]
 
 
-def _links(value):
+def _links(value, hidden=frozenset()):
     """An answer with a `link` on every title in it: it opens that title in Movies inside Wizard
     (wizard-os#2017, wizard-os spec/ITEM_LINKS.md). Page side: web/app.js openLinked()."""
     def one(movie):
-        if movie.get("archived"):  # hidden in the app, so there is nothing to open
+        movie_id = str(movie.get("movie_id") or movie["id"])  # a cinequeue_history row names its title as movie_id
+        if movie.get("archived") or movie_id in hidden:  # not shown in the app, so there is nothing to open
             return movie
-        # A cinequeue_history row names its title as movie_id.
-        place = "#movie=" + quote(str(movie.get("movie_id") or movie["id"]), safe="")
+        place = "#movie=" + quote(movie_id, safe="")
         return {**movie, "link": "/wizard-os-home/?open=movies&page=" + quote(place, safe="")}
     out = dict(value)
     if out.get("movie"):
@@ -188,7 +188,9 @@ def dispatch(d: dict) -> tuple[int, dict]:
             if (not tool or not isinstance(args, dict) or set(args) - set(tool["inputSchema"]["properties"])
                     or set(tool["inputSchema"]["required"]) - set(args)):
                 raise ValueError("Unknown tool or invalid arguments")
-            result = _links(call(name, args))
+            result = call(name, args)
+            hidden = {m["id"] for m in _store().all() if m.get("archived")} if "history" in result else frozenset()
+            result = _links(result, hidden)
             out["result"] = {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}], "isError": False}
         except KeyError as exc:
             out["result"] = {"content": [{"type": "text", "text": f"not found: {exc.args[0] if exc.args else ''}"}], "isError": True}
