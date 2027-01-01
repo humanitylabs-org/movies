@@ -9,6 +9,8 @@ For exact-title/year resolution, enrichment, request lifecycle and safe maintena
 [`references/card-workflow.md`](references/card-workflow.md). The app id is `movies`;
 `cinequeue_*` method names remain compatibility contracts, not app IDs.
 - `cinequeue_list`: queue in order (`view` queue|watched|archived|all, optional `search`, `limit`).
+- Every title comes with a `link` that opens exactly that one in Movies. When you mention or add a title, give it as a
+  Markdown link with its name, copied exactly.
 - `cinequeue_get`: one card with queue position and watch history; each `watch_history` entry has an
   `id` (the event id), `watched_on` and the card's `latest_watched_on` is the newest one.
 - `cinequeue_add`: `text` ("Stalker 1979, Heat") or `title`+`year`; new titles go to the top.
